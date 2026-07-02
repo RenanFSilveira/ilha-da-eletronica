@@ -1,0 +1,137 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: 'Sora', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Inter', ui-monospace, monospace;
+
+  /* Paleta oficial Ilha da Eletrônica */
+  --color-navy: #00264d;
+  --color-navy-corp: #0e3a68;
+  --color-blue-mid: #1a4e82;
+  --color-yellow: #fecd4c;
+  --color-ice: #f5f5f3;
+  --color-gray-line: #d9d9d9;
+  --color-graphite: #1f2d3d;
+
+  /* Tokens semânticos mapeados */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --shadow-soft: 0 4px 16px -4px rgb(0 38 77 / 0.12), 0 2px 6px -2px rgb(0 38 77 / 0.08);
+  --shadow-lift: 0 20px 40px -12px rgb(0 38 77 / 0.22), 0 8px 16px -8px rgb(0 38 77 / 0.14);
+
+  --animate-fade-up: fade-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+:root {
+  color-scheme: light;
+  --radius: 1rem;
+
+  --background: #f5f5f3;
+  --foreground: #1f2d3d;
+  --card: #ffffff;
+  --card-foreground: #1f2d3d;
+  --popover: #ffffff;
+  --popover-foreground: #1f2d3d;
+  --primary: #fecd4c;
+  --primary-foreground: #1f2d3d;
+  --secondary: #00264d;
+  --secondary-foreground: #ffffff;
+  --muted: #f5f5f3;
+  --muted-foreground: #5a6675;
+  --accent: #1a4e82;
+  --accent-foreground: #ffffff;
+  --destructive: #dc2626;
+  --border: #d9d9d9;
+  --input: #d9d9d9;
+  --ring: #1a4e82;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading;
+  }
+}
+
+@utility container-page {
+  @apply mx-auto w-full max-w-[1200px] px-6 md:px-10;
+}
+
+@utility section-y {
+  @apply py-14 md:py-28;
+}
+
+/* Reveal on scroll */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
