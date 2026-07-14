@@ -1,6 +1,7 @@
 import { ShieldCheck, FileText, Truck } from 'lucide-react'
 import { CircuitBg } from '@/components/circuit-bg'
 import { CtaLink } from '@/components/cta-button'
+import { PremierCarousel } from '@/components/premier-carousel'
 
 const selos = [
   { icon: ShieldCheck, label: 'Certificado de Aprovação (CA)' },
@@ -46,19 +47,8 @@ export function Hero() {
             </div>
           </div>
 
-          <div className="relative flex justify-center lg:justify-end">
-            <div
-              aria-hidden="true"
-              className="absolute bottom-6 left-1/2 h-10 w-3/4 -translate-x-1/2 rounded-[50%] bg-black/40 blur-2xl"
-            />
-            <img
-              src="/botina-marluvas.png"
-              alt="Botina de segurança preta profissional da linha Marluvas"
-              width={520}
-              height={520}
-              fetchPriority="high"
-              className="relative w-[300px] drop-shadow-2xl md:w-[420px] lg:w-[480px]"
-            />
+          <div className="flex justify-center lg:justify-end">
+            <PremierCarousel />
           </div>
         </div>
       </div>
