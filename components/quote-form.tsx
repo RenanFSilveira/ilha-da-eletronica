@@ -5,24 +5,23 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
-import { CheckCircle2, MessageCircle, Loader2 } from 'lucide-react'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 import { CircuitBg } from '@/components/circuit-bg'
+import { WhatsAppIcon } from '@/components/whatsapp-icon'
 import { cn } from '@/lib/utils'
 import {
   maskCNPJ,
   maskPhoneBR,
   isValidCNPJ,
   isValidPhoneBR,
-  UFS,
 } from '@/lib/validators'
 import {
   WEBHOOK_URL,
-  WHATSAPP_NUMBER,
   AW_CONVERSION_ID,
   AW_CONVERSION_LABEL,
 } from '@/lib/tracking'
+import { WHATSAPP_NUMBER } from '@/lib/contact'
 
-const QUANTIDADES = ['Até 20', '21 a 50', '51 a 100', 'Mais de 100'] as const
 const SEGMENTOS = [
   'Construção civil',
   'Indústria',
@@ -44,11 +43,7 @@ const schema = z.object({
     .string()
     .trim()
     .refine((v) => isValidPhoneBR(v), 'Telefone inválido.'),
-  cidade: z.string().trim().min(2, 'Informe a cidade.'),
-  uf: z.enum(UFS, { message: 'Selecione o estado.' }),
-  quantidade: z.enum(QUANTIDADES, { message: 'Selecione a quantidade.' }),
   segmento: z.enum(SEGMENTOS, { message: 'Selecione o segmento.' }),
-  mensagem: z.string().trim().max(500, 'Máximo de 500 caracteres.').optional(),
   // Honeypot — deve ficar vazio
   empresa_site: z.string().optional(),
 })
@@ -66,20 +61,19 @@ export function QuoteForm() {
     register,
     handleSubmit,
     setValue,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     mode: 'onBlur',
   })
 
-  const mensagem = watch('mensagem') ?? ''
-
-  async function onSubmit(data: FormValues) {
+  function onSubmit(data: FormValues) {
     // Honeypot: se preenchido, provável bot — aborta silenciosamente.
     if (data.empresa_site && data.empresa_site.trim() !== '') {
       return
     }
+
+    const pageUrl = window.location.href
 
     const payload = {
       nome: data.nome,
@@ -87,36 +81,42 @@ export function QuoteForm() {
       cnpj: data.cnpj,
       email: data.email,
       telefone: data.telefone,
-      cidade: data.cidade,
-      uf: data.uf,
-      quantidade: data.quantidade,
       segmento: data.segmento,
-      mensagem: data.mensagem ?? '',
       source: 'landing_marluvas',
-      page_url: typeof window !== 'undefined' ? window.location.href : '',
+      page_url: pageUrl,
       submitted_at: new Date().toISOString(),
     }
 
-    // 1. Envia ao webhook externo. Erro de rede NÃO bloqueia o sucesso na UX.
-    try {
-      await fetch(WEBHOOK_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        keepalive: true,
-      })
-    } catch (err) {
+    // 1. Envia ao webhook externo, sem await: a ida para o WhatsApp não pode
+    //    esperar a rede, senão o navegador bloqueia a abertura da aba.
+    fetch(WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch((err) => {
       console.log('[v0] lead_webhook_error:', err)
       window.dataLayer?.push({ event: 'lead_webhook_error' })
-    }
+    })
 
     // 2. Evento de lead para GA4/remarketing via GTM.
     window.dataLayer = window.dataLayer || []
     window.dataLayer.push({
       event: 'gerar_lead',
       form_id: 'cotacao',
+      form_name: 'Cotação B2B',
       segmento: data.segmento,
-      quantidade: data.quantidade,
+      page_url: pageUrl,
+      // Dados do lead para Enhanced Conversions / CAPI.
+      // No GTM, encaminhe estas chaves APENAS para tags que aceitam dados
+      // pessoais — nunca como parâmetro de evento do GA4.
+      lead: {
+        nome: data.nome,
+        empresa: data.empresa,
+        cnpj: data.cnpj,
+        email: data.email,
+        telefone: data.telefone,
+      },
     })
 
     // 3. Conversão do Google Ads.
@@ -125,14 +125,28 @@ export function QuoteForm() {
       send_to: `${AW_CONVERSION_ID}/${AW_CONVERSION_LABEL}`,
     })
 
-    // 4. Monta link do WhatsApp com texto pré-preenchido.
-    const texto = `Olá! Sou ${data.nome}, da empresa ${data.empresa}. Gostaria de uma cotação de botinas Marluvas (${data.quantidade} pares, segmento ${data.segmento}).`
-    setWaLink(
-      `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(texto)}`,
-    )
+    // 4. Monta o link do WhatsApp com a mensagem pré-preenchida.
+    const texto = [
+      'Olá! Gostaria de solicitar uma cotação de botinas Marluvas.',
+      '',
+      `*Nome:* ${data.nome}`,
+      `*Empresa:* ${data.empresa}`,
+      `*CNPJ:* ${data.cnpj}`,
+      `*E-mail:* ${data.email}`,
+      `*Telefone:* ${data.telefone}`,
+      `*Segmento:* ${data.segmento}`,
+    ].join('\n')
+    const link = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(texto)}`
+    setWaLink(link)
 
-    // 5. Toast + estado de sucesso.
-    toast.success('Cotação enviada! Nosso time comercial vai retornar em breve.')
+    // 5. Leva o lead para o WhatsApp. Se o navegador bloquear o popup, a tela
+    //    de sucesso abaixo mantém o mesmo link em um botão.
+    const opened = window.open(link, '_blank', 'noopener,noreferrer')
+    if (!opened) {
+      window.dataLayer.push({ event: 'whatsapp_popup_bloqueado' })
+    }
+
+    toast.success('Cotação enviada! Estamos te levando para o WhatsApp.')
     setSuccess(true)
   }
 
@@ -163,8 +177,9 @@ export function QuoteForm() {
                 Cotação recebida!
               </h3>
               <p className="mt-3 max-w-md leading-relaxed text-muted-foreground">
-                Recebemos sua solicitação. Nosso time comercial vai analisar o
-                volume e retornar com a melhor condição por par, com nota fiscal.
+                Abrimos o WhatsApp em uma nova aba com seus dados já preenchidos
+                — é só enviar a mensagem para falar com o time comercial. Se a
+                aba não abrir, use o botão abaixo.
               </p>
               <a
                 href={waLink}
@@ -172,7 +187,7 @@ export function QuoteForm() {
                 rel="noopener noreferrer"
                 className="mt-8 inline-flex items-center justify-center gap-2 rounded-2xl bg-yellow px-7 py-3.5 font-heading text-base font-bold text-graphite shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift"
               >
-                <MessageCircle className="h-5 w-5" strokeWidth={2} />
+                <WhatsAppIcon className="h-5 w-5" />
                 Continuar no WhatsApp
               </a>
             </div>
@@ -255,65 +270,6 @@ export function QuoteForm() {
                   />
                 </Field>
 
-                <div className="grid grid-cols-[1fr_auto] gap-4">
-                  <Field label="Cidade" error={errors.cidade?.message} id="cidade">
-                    <input
-                      id="cidade"
-                      type="text"
-                      autoComplete="address-level2"
-                      placeholder="Sua cidade"
-                      aria-required="true"
-                      aria-invalid={!!errors.cidade}
-                      className={cn(fieldBase, errors.cidade ? 'border-destructive' : 'border-gray-line')}
-                      {...register('cidade')}
-                    />
-                  </Field>
-
-                  <Field label="UF" error={errors.uf?.message} id="uf">
-                    <select
-                      id="uf"
-                      defaultValue=""
-                      aria-required="true"
-                      aria-invalid={!!errors.uf}
-                      className={cn(fieldBase, 'w-[92px]', errors.uf ? 'border-destructive' : 'border-gray-line')}
-                      {...register('uf')}
-                    >
-                      <option value="" disabled>
-                        UF
-                      </option>
-                      {UFS.map((uf) => (
-                        <option key={uf} value={uf}>
-                          {uf}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
-
-                <Field
-                  label="Quantidade estimada de pares"
-                  error={errors.quantidade?.message}
-                  id="quantidade"
-                >
-                  <select
-                    id="quantidade"
-                    defaultValue=""
-                    aria-required="true"
-                    aria-invalid={!!errors.quantidade}
-                    className={cn(fieldBase, errors.quantidade ? 'border-destructive' : 'border-gray-line')}
-                    {...register('quantidade')}
-                  >
-                    <option value="" disabled>
-                      Selecione
-                    </option>
-                    {QUANTIDADES.map((q) => (
-                      <option key={q} value={q}>
-                        {q}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-
                 <Field label="Segmento" error={errors.segmento?.message} id="segmento">
                   <select
                     id="segmento"
@@ -335,25 +291,6 @@ export function QuoteForm() {
                 </Field>
               </div>
 
-              <div className="mt-5">
-                <Field
-                  label="Mensagem (opcional)"
-                  error={errors.mensagem?.message}
-                  id="mensagem"
-                  hint={`${mensagem.length}/500`}
-                >
-                  <textarea
-                    id="mensagem"
-                    rows={4}
-                    maxLength={500}
-                    placeholder="Conte mais sobre a sua necessidade (numeração, prazo, etc.)"
-                    aria-invalid={!!errors.mensagem}
-                    className={cn(fieldBase, 'resize-none', errors.mensagem ? 'border-destructive' : 'border-gray-line')}
-                    {...register('mensagem')}
-                  />
-                </Field>
-              </div>
-
               {/* Honeypot — escondido via CSS, não type=hidden */}
               <div aria-hidden="true" className="absolute left-[-9999px] top-auto h-0 w-0 overflow-hidden">
                 <label htmlFor="empresa_site">Não preencha este campo</label>
@@ -371,12 +308,17 @@ export function QuoteForm() {
                 disabled={isSubmitting}
                 className="mt-8 flex w-full items-center justify-center gap-2 rounded-2xl bg-yellow px-7 py-4 font-heading text-base font-bold text-graphite shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2 focus-visible:ring-offset-ice disabled:pointer-events-none disabled:opacity-70"
               >
-                {isSubmitting && <Loader2 className="h-5 w-5 animate-spin" />}
-                {isSubmitting ? 'Enviando...' : 'Solicitar cotação'}
+                {isSubmitting ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <WhatsAppIcon className="h-5 w-5" />
+                )}
+                {isSubmitting ? 'Enviando...' : 'Enviar e falar no WhatsApp'}
               </button>
 
               <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
-                Ao enviar, você concorda em ser contatado pelo nosso time
+                Ao enviar, você será direcionado ao WhatsApp com seus dados
+                preenchidos e concorda em ser contatado pelo nosso time
                 comercial para fins de cotação.
               </p>
             </form>
@@ -391,23 +333,18 @@ function Field({
   label,
   error,
   id,
-  hint,
   children,
 }: {
   label: string
   error?: string
   id: string
-  hint?: string
   children: React.ReactNode
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between">
-        <label htmlFor={id} className="text-sm font-semibold text-graphite">
-          {label}
-        </label>
-        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-      </div>
+      <label htmlFor={id} className="text-sm font-semibold text-graphite">
+        {label}
+      </label>
       {children}
       {error && (
         <span role="alert" className="text-xs font-medium text-destructive">

@@ -1,5 +1,12 @@
-import { MessageCircle, Mail, Building2 } from 'lucide-react'
+import { Mail, Building2 } from 'lucide-react'
 import { Logo } from '@/components/logo'
+import { WhatsAppIcon } from '@/components/whatsapp-icon'
+import {
+  COMPANY_CNPJ,
+  CONTACT_EMAIL,
+  WHATSAPP_DISPLAY,
+  WHATSAPP_NUMBER,
+} from '@/lib/contact'
 
 export function SiteFooter() {
   return (
@@ -20,16 +27,28 @@ export function SiteFooter() {
             </h3>
             <ul className="mt-5 flex flex-col gap-3 text-sm text-white/80">
               <li className="flex items-center gap-3">
-                <MessageCircle className="h-4 w-4 text-yellow" strokeWidth={2} />
-                WhatsApp: [WhatsApp]
+                <WhatsAppIcon className="h-4 w-4 shrink-0 text-yellow" />
+                <a
+                  href={`https://wa.me/${WHATSAPP_NUMBER}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-sm transition-colors hover:text-yellow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow"
+                >
+                  WhatsApp: {WHATSAPP_DISPLAY}
+                </a>
               </li>
               <li className="flex items-center gap-3">
-                <Mail className="h-4 w-4 text-yellow" strokeWidth={2} />
-                E-mail: [e-mail]
+                <Mail className="h-4 w-4 shrink-0 text-yellow" strokeWidth={2} />
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="rounded-sm break-all transition-colors hover:text-yellow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow"
+                >
+                  {CONTACT_EMAIL}
+                </a>
               </li>
               <li className="flex items-center gap-3">
-                <Building2 className="h-4 w-4 text-yellow" strokeWidth={2} />
-                CNPJ: [CNPJ]
+                <Building2 className="h-4 w-4 shrink-0 text-yellow" strokeWidth={2} />
+                CNPJ: {COMPANY_CNPJ}
               </li>
             </ul>
           </div>

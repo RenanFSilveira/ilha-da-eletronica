@@ -1,12 +1,12 @@
-import { TrendingDown, Zap, Headset, ShieldCheck } from 'lucide-react'
+import { Barcode, Zap, Headset, ShieldCheck } from 'lucide-react'
 import { CircuitBg } from '@/components/circuit-bg'
 import { Reveal } from '@/components/reveal'
 
 const cards = [
   {
-    icon: TrendingDown,
-    title: 'Preço por volume',
-    text: 'Quanto maior o pedido, melhor a condição por par.',
+    icon: Barcode,
+    title: 'Faturamento no Boleto',
+    text: 'Sua empresa compra faturado, com boleto e prazo negociado.',
   },
   {
     icon: Zap,

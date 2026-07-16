@@ -9,6 +9,10 @@ __v0_jsx-dev-runtime.ts
 # Environment variables
 .env*.local
 
+# TypeScript / Next.js gerados automaticamente
+next-env.d.ts
+*.tsbuildinfo
+
 # Common ignores
 node_modules
 .next/
